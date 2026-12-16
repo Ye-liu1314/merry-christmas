@@ -179,6 +179,35 @@ body{
 .chip:hover{ border-color:rgba(255,180,240,0.42); opacity:1; }
 .chip:active{ transform:scale(0.96); }
 
+/* ===== 背景音乐开关 ===== */
+.chip-group{
+  position:fixed;
+  right:20px;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 18px);
+  display:flex;
+  align-items:center;
+  gap:8px;
+  z-index:7;
+}
+.chip-group .chip{ position:static; right:auto; bottom:auto; }
+#btn-music .eq{
+  width:11px;
+  height:11px;
+  margin-right:7px;
+  flex:0 0 auto;
+  display:block;
+}
+#btn-music .eq rect{ fill:currentColor; transform-box:fill-box; transform-origin:50% 100%; transform:scaleY(0.42); }
+#btn-music.on{ opacity:1; color:rgba(255,236,250,0.92); border-color:rgba(255,180,240,0.46); background:rgba(46,18,56,0.62); }
+#btn-music.on .eq rect{ animation:eqbar 0.92s ease-in-out infinite; }
+#btn-music.on .eq rect:nth-child(2){ animation-delay:-0.31s; }
+#btn-music.on .eq rect:nth-child(3){ animation-delay:-0.62s; }
+#btn-music.loading .eq rect{ animation-duration:0.42s; }
+@keyframes eqbar{ 0%,100%{ transform:scaleY(0.34); } 50%{ transform:scaleY(1); } }
+@media (prefers-reduced-motion:reduce){
+  #btn-music.on .eq rect{ animation:none; transform:scaleY(0.86); }
+}
+
 /* ===== 竖长但够宽：仍然是左树右文 ===== */
 body.side .code-pane{ width:clamp(178px,20.5vw,264px); }
 body.side .greet{
@@ -219,14 +248,17 @@ body.narrow .greet p{
   letter-spacing:0.02em;
   margin-bottom:0.34em;
 }
-/* 手机：重播按钮挪到右上角，不压最后一行字 */
+/* 手机：按钮组挪到右上角，不压最后一行字 */
+body.narrow .chip-group{
+  left:auto; right:14px; top:12px; bottom:auto;
+  gap:6px;
+}
 body.narrow .chip{
-  left:auto; right:12px; top:12px; bottom:auto;
-  right:14px;
   padding:0 13px;
   min-height:30px;
   font-size:11px;
 }
+body.narrow #btn-music .eq{ width:10px; height:10px; margin-right:6px; }
 
 /* ===== 矮窗口（H<560）：缩小并把祝福收到底部，树顶与光毯都不出屏 ===== */
 body.short .code-pane{ display:none; }
@@ -256,14 +288,20 @@ body.short .greet p{
   margin-bottom:0.2em;
   letter-spacing:0;
 }
-body.short .chip{
-  left:auto; top:auto;
+body.short .chip-group{
+  left:auto;
   right:10px;
   bottom:8px;
+  gap:6px;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+body.short .chip{
   min-height:30px;
   padding:0 10px;
   font-size:10px;
 }
+body.short #btn-music .eq{ width:9px; height:9px; margin-right:5px; }
 
 /* ===== 手机竖屏：整幅构图等比缩放进屏，左代码/中树/右文案原样保留 ===== */
 body.cinema{ background:#000; }
@@ -437,7 +475,10 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
 </div>
 
 </div><!-- /stage -->
-<button class="chip" id="btn-replay" type="button">重播动画</button>
+<div class="chip-group">
+  <button class="chip" id="btn-replay" type="button">重播动画</button>
+  <button class="chip" id="btn-music" type="button" aria-pressed="false"><svg class="eq" viewBox="0 0 12 12" aria-hidden="true"><rect x="0.8" y="1" width="2.6" height="10" rx="1.3"/><rect x="4.7" y="1" width="2.6" height="10" rx="1.3"/><rect x="8.6" y="1" width="2.6" height="10" rx="1.3"/></svg>背景音乐</button>
+</div>
 
 <script>
 (function () {
@@ -2146,6 +2187,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
   document.addEventListener('pointerdown', function (e) {
     if (!letterOpen) { return; }
     if (cardEl.contains(e.target) || envBtn.contains(e.target)) { return; }
+    if (btnMusic && btnMusic.contains(e.target)) { return; }
     closeLetter();
   });
 
@@ -2181,6 +2223,93 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
 
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', function () { dragging = false; });
+
+  /* ===== 背景音乐 ===== */
+  var btnMusic = document.getElementById('btn-music');
+  var bgm = new Audio('bgm.mp3');
+  var bgmOn = false;
+  var bgmHeld = false;
+  var fadeToken = 0;
+  var BGM_LEVEL = 0.85;
+
+  bgm.loop = true;
+  bgm.preload = 'none';
+  bgm.volume = 0;
+
+  function bgmFade(target, dur, done) {
+    var my = ++fadeToken;
+    var from = bgm.volume;
+    var t0 = null;
+    function step(ts) {
+      if (my !== fadeToken) { return; }
+      if (t0 === null) { t0 = ts; }
+      var k = dur > 0 ? Math.min(1, (ts - t0) / dur) : 1;
+      bgm.volume = Math.max(0, Math.min(1, from + (target - from) * k));
+      if (k < 1) { window.requestAnimationFrame(step); }
+      else if (done) { done(); }
+    }
+    window.requestAnimationFrame(step);
+  }
+
+  function bgmMarkOn() {
+    btnMusic.classList.add('on');
+    btnMusic.setAttribute('aria-pressed', 'true');
+  }
+  function bgmMarkOff() {
+    btnMusic.classList.remove('on', 'loading');
+    btnMusic.setAttribute('aria-pressed', 'false');
+  }
+  function bgmPlaying() {
+    btnMusic.classList.remove('loading');
+    bgmFade(BGM_LEVEL, 1500);
+  }
+  function bgmTryPlay() {
+    var pr = bgm.play();
+    if (pr && pr.then) { pr.then(bgmPlaying, bgmWaitBuffer); }
+    else { bgmPlaying(); }
+  }
+  function bgmWaitBuffer() {
+    if (!bgmOn) { return; }
+    if (bgm.readyState >= 3) { bgmTryPlay(); return; }
+    bgm.addEventListener('canplay', function once() {
+      bgm.removeEventListener('canplay', once);
+      if (bgmOn) { bgmTryPlay(); }
+    });
+  }
+  function bgmStart() {
+    bgmOn = true;
+    fadeToken++;
+    bgmMarkOn();
+    btnMusic.classList.add('loading');
+    bgmTryPlay();
+  }
+  function bgmStop() {
+    if (!bgmOn) { return; }
+    bgmOn = false;
+    bgmHeld = false;
+    bgmMarkOff();
+    bgmFade(0, 320, function () { try { bgm.pause(); } catch (e) {} });
+  }
+
+  btnMusic.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (bgmOn) { bgmStop(); } else { bgmStart(); }
+  });
+  bgm.addEventListener('error', function () {
+    if (!bgmOn) { return; }
+    bgmOn = false;
+    bgmMarkOff();
+    bgm.volume = 0;
+    btnMusic.title = '音频未能加载';
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (bgmOn && !bgm.paused) { bgm.pause(); bgmHeld = true; }
+    } else if (bgmHeld && bgmOn) {
+      bgmHeld = false;
+      bgmTryPlay();
+    }
+  });
 
   btnReplay.addEventListener('click', function () {
     animT = 0;
