@@ -511,11 +511,13 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
   var T = {
     giftStart: 1.35,
     treeStart: 2.95,
-    treeSpread: 1.55,
-    treeDur: 1.85,
-    ribbonStart: 5.30,
-    topStart: 6.00,
-    textAt: 6.85
+    treeSpread: 2.20,
+    treeDur: 2.40,
+    settleAt: 8.70,
+    ribbonStart: 6.60,
+    topStart: 7.60,
+    textAt: 9.30,
+    letterAt: 6.30
   };
 
   var CODE = [
@@ -526,12 +528,12 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
     { t: 1.95, parts: [['await ', 'k'], ['light', 'v'], ['.', 'p'], ['spiral', 'f'], ['();', 'p']] },
     { t: 2.40, parts: [['const ', 'k'], ['dust', 'v'], [' = ', 'p'], ['light', 'v'], ['.', 'p'], ['scatter', 'f'], ['();', 'p']] },
     { t: 2.95, parts: [['await ', 'k'], ['dust', 'v'], ['.', 'p'], ['gather', 'f'], ['();', 'p']] },
-    { t: 4.20, parts: [] },
-    { t: 4.50, parts: [['tree', 'v'], ['.', 'p'], ['formFrom', 'f'], ['(', 'p'], ['dust', 'v'], [');', 'p']] },
-    { t: 4.92, parts: [] },
-    { t: 5.30, parts: [['await ', 'k'], ['dust', 'v'], ['.', 'p'], ['trace', 'f'], ['(', 'p'], ['ribbon', 'v'], [');', 'p']] },
-    { t: 6.00, parts: [['tree', 'v'], ['.', 'p'], ['tip', 'o'], [' = ', 'p'], ['ring', 'f'], ['(', 'p'], ['dust', 'v'], [');', 'p']] },
-    { t: 6.75, parts: [['write', 'f'], ['(', 'p'], ['"Merry Christmas"', 's'], [');', 'p']] }
+    { t: 4.80, parts: [] },
+    { t: 5.20, parts: [['tree', 'v'], ['.', 'p'], ['formFrom', 'f'], ['(', 'p'], ['dust', 'v'], [');', 'p']] },
+    { t: 5.60, parts: [] },
+    { t: 6.60, parts: [['await ', 'k'], ['dust', 'v'], ['.', 'p'], ['trace', 'f'], ['(', 'p'], ['ribbon', 'v'], [');', 'p']] },
+    { t: 7.60, parts: [['tree', 'v'], ['.', 'p'], ['tip', 'o'], [' = ', 'p'], ['ring', 'f'], ['(', 'p'], ['dust', 'v'], [');', 'p']] },
+    { t: 9.20, parts: [['write', 'f'], ['(', 'p'], ['"Merry Christmas"', 's'], [');', 'p']] }
   ];
 
   /* ===== 信封里的话：改这一行即可，字数不限（可写多行） ===== */
@@ -605,6 +607,9 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
 
     function push(a, r, y, size, bright, kind) {
       var c = treeColor();
+      /* 自下而上错峰进场：底层先聚拢，树顶最后收，避免整片同时闪现 */
+      var up = clamp((y + halfH) / treeH, 0, 1);
+      var wave = Math.pow(1 - up, 0.85);
       tree.push({
         a: a, r: r, y: y,
         a0: a + rand(-2.9, 2.9),
@@ -615,8 +620,8 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
         img: sprite(c.hue, c.sat, c.lite, kind),
         ph: rand(0, TAU),
         tw: rand(0.7, 3.0),
-        delay: T.treeStart + rand(0, T.treeSpread),
-        dur: T.treeDur * rand(0.75, 1.15)
+        delay: T.treeStart + T.treeSpread * (0.15 + 0.85 * wave) + rand(0, 0.55),
+        dur: T.treeDur * rand(0.88, 1.12)
       });
     }
 
@@ -739,7 +744,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
         ph: rand(0, TAU),
         tw: rand(1.2, 3.0),
         delay: T.ribbonStart + u * 0.9,
-        dur: 0.78
+        dur: 1.05
       });
     }
 
@@ -764,7 +769,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
         ph: rand(0, TAU),
         tw: rand(1.2, 3.0),
         delay: T.ribbonStart + 0.25 + u2 * 0.9,
-        dur: 0.78
+        dur: 1.00
       });
     }
   }
@@ -858,7 +863,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
         hue: hues[i % 3] + rand(-6, 6),
         ph: rand(0, TAU),
         tw: rand(0.5, 1.3),
-        delay: T.treeStart + rand(1.0, 2.6)
+        delay: T.treeStart + rand(1.8, 4.4)
       });
     }
   }
@@ -908,7 +913,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
         size: treeH * rand(0.016, 0.027),
         hue: hues[i % 4] + rand(-6, 6),
         lite: rand(62, 78),
-        delay: T.treeStart + rand(1.2, 2.6)
+        delay: T.treeStart + rand(2.2, 5.0)
       });
     }
   }
@@ -1336,7 +1341,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
   }
 
   function drawTree() {
-    if (animT > 6.0) {
+    if (animT > T.settleAt) {
       if (!treeTex) { bakeTree(); }
       if (treeTex) {
         ctx.globalAlpha = 1;
@@ -1352,6 +1357,8 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
       if (raw <= 0) { continue; }
       var e = raw >= 1 ? 1 : easeOut(raw);
       var inv = 1 - e;
+      /* 行程前 22% 做淡入，避免放慢后能察觉每颗粒子"凭空出现" */
+      var fa = raw >= 0.22 ? 1 : raw * 4.5455;
 
       var a = p.a + angle + (p.a0 - p.a) * inv;
       var r = p.r + (p.r0 - p.r) * inv;
@@ -1365,7 +1372,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
       var sy = cy + y * persp;
 
       var depth = 0.42 + 0.58 * clamp01((z / (treeR * 0.95) + 1) * 0.5);
-      var alpha = p.bright * e * depth * treeGain * (0.76 + 0.24 * Math.sin(time * p.tw + p.ph));
+      var alpha = p.bright * e * depth * treeGain * fa * (0.76 + 0.24 * Math.sin(time * p.tw + p.ph));
       if (alpha <= 0.008) { continue; }
 
       if (raw < 1) {
@@ -1377,7 +1384,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
         var sx2 = cx + Math.cos(a2) * r2 * pf2;
         var sy2 = cy + y2 * pf2;
         var dxp = sx - sx2, dyp = sy - sy2;
-        if (animT < 3.6 && (i % 6) === 0 && dxp * dxp + dyp * dyp > 16 && dxp * dxp + dyp * dyp < 2600) {
+        if (animT < T.treeStart + 2.2 && (i % 6) === 0 && dxp * dxp + dyp * dyp > 16 && dxp * dxp + dyp * dyp < 2600) {
           ctx.globalAlpha = 1;
           ctx.strokeStyle = 'rgba(150,220,255,' + (0.07 * e).toFixed(3) + ')';
           ctx.lineWidth = 1;
@@ -1503,7 +1510,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
 
   /* ===== 绘制：树的实体剪影（玻璃质白桦般的体积） ===== */
   function drawSilhouette() {
-    var prog = clamp01((animT - T.treeStart - 0.35) / 1.7);
+    var prog = clamp01((animT - T.treeStart - 0.35) / 4.2);
     if (prog <= 0) { return; }
 
     var halfH = treeH / 2;
@@ -1700,7 +1707,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
 
   /* ===== 绘制：地面光毯 ===== */
   function drawCarpet() {
-    var prog = clamp01((animT - T.treeStart - 0.15) / 2.6);
+    var prog = clamp01((animT - T.treeStart - 0.15) / 4.6);
     if (prog <= 0) { return; }
 
     var grow = easeOut(prog);
@@ -1820,7 +1827,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
 
   /* ===== 绘制：底部彩色光环 ===== */
   function drawBaseRings() {
-    var prog = clamp01((animT - T.treeStart - 0.15) / (9.6 - T.treeStart));
+    var prog = clamp01((animT - T.treeStart - 0.15) / (11.6 - T.treeStart));
     if (prog <= 0) { return; }
 
     var grow = easeOut(prog);
@@ -1875,7 +1882,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
   }
 
   function drawGroundGlow() {
-    var prog = clamp01((animT - T.treeStart) / 1.9);
+    var prog = clamp01((animT - T.treeStart) / 3.4);
     if (prog <= 0) { return; }
     var img = sprite(200, 92, 70, 'bloom');
     var gw = treeR * 4.6;
@@ -1885,7 +1892,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
   }
 
   function drawTreeGlow() {
-    var prog = clamp01((animT - T.treeStart - 0.45) / 1.8);
+    var prog = clamp01((animT - T.treeStart - 0.45) / 3.6);
     if (prog <= 0) { return; }
     var img = sprite(198, 84, 60, 'bloom');
     var gw = treeR * 4.4;
@@ -2092,19 +2099,19 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
       greet.classList.add('show');
     }
 
-    if (!letterShown && animT > 5.0) {
+    if (!letterShown && animT > T.letterAt) {
       letterShown = true;
       letterEl.classList.add('show');
     }
 
-    /* 背景烟花：5 秒起零星出现，越往后越密，结尾再收稀 */
-    if (animT > 5.0) {
+    /* 背景烟花：成形中段起零星出现，越往后越密，结尾再收稀 */
+    if (animT > T.letterAt) {
       fwTimer -= dt / 1000;
       if (fwTimer <= 0) {
         spawnFirework();
-        var ramp = clamp((animT - 5.0) / 7.0, 0, 1);
+        var ramp = clamp((animT - T.letterAt) / 7.0, 0, 1);
         var iv = 1.5 - 0.85 * ramp;
-        if (animT > 15.0) { iv = 1.2 + (animT - 15.0) * 0.45; }
+        if (animT > T.letterAt + 12.5) { iv = 1.2 + (animT - T.letterAt - 12.5) * 0.45; }
         fwTimer = iv * rand(0.7, 1.15);
       }
     }
