@@ -2233,7 +2233,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
   var BGM_LEVEL = 0.85;
 
   bgm.loop = true;
-  bgm.preload = 'none';
+  bgm.preload = 'auto';
   bgm.volume = 0;
 
   function bgmFade(target, dur, done) {
@@ -2260,13 +2260,29 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
     btnMusic.setAttribute('aria-pressed', 'false');
   }
   function bgmPlaying() {
+    if (!bgmOn) { return; }
+    /* 某些浏览器会 resolve 但并未真正出声，这里兜住 */
+    if (bgm.paused) {
+      window.setTimeout(function () {
+        if (!bgmOn) { return; }
+        if (bgm.paused && bgm.currentTime === 0) { bgmAwaitGesture(); }
+      }, 260);
+      return;
+    }
     btnMusic.classList.remove('loading');
     bgmFade(BGM_LEVEL, 1500);
   }
   function bgmTryPlay() {
     var pr = bgm.play();
-    if (pr && pr.then) { pr.then(bgmPlaying, bgmWaitBuffer); }
-    else { bgmPlaying(); }
+    if (pr && pr.then) {
+      pr.then(bgmPlaying, function (err) {
+        if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+          bgmAwaitGesture();
+          return;
+        }
+        bgmWaitBuffer();
+      });
+    } else { bgmPlaying(); }
   }
   function bgmWaitBuffer() {
     if (!bgmOn) { return; }
@@ -2277,6 +2293,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
     });
   }
   function bgmStart() {
+    if (bgmOn) { return; }
     bgmOn = true;
     fadeToken++;
     bgmMarkOn();
@@ -2291,8 +2308,33 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
     bgmFade(0, 320, function () { try { bgm.pause(); } catch (e) {} });
   }
 
+  /* 自动播放被浏览器拦下时：用户第一次碰页面就立刻响，不必点按钮 */
+  var gestureArmed = false;
+  var GESTURES = ['pointerdown', 'touchstart', 'keydown'];
+  function bgmReleaseGesture() {
+    for (var i = 0; i < GESTURES.length; i++) {
+      document.removeEventListener(GESTURES[i], bgmOnGesture, true);
+    }
+    gestureArmed = false;
+  }
+  function bgmOnGesture(e) {
+    if (btnMusic.contains(e.target)) { return; }
+    bgmReleaseGesture();
+    bgmStart();
+  }
+  function bgmAwaitGesture() {
+    bgmOn = false;
+    bgmMarkOff();
+    if (gestureArmed) { return; }
+    gestureArmed = true;
+    for (var i = 0; i < GESTURES.length; i++) {
+      document.addEventListener(GESTURES[i], bgmOnGesture, true);
+    }
+  }
+
   btnMusic.addEventListener('click', function (e) {
     e.stopPropagation();
+    bgmReleaseGesture();
     if (bgmOn) { bgmStop(); } else { bgmStart(); }
   });
   bgm.addEventListener('error', function () {
@@ -2362,6 +2404,7 @@ body.cinema .card{ max-height:min(var(--cardmax,56vh), 64vh); }
   buildCode();
   resize();
   window.requestAnimationFrame(frame);
+  bgmStart();
 })();
 </script>
 </body>
